@@ -21,6 +21,11 @@ test("owner connects a bot and updates a card without losing geometry", async ({
   expect(bundle).toContain("Bearer")
   expect(bundle).toContain("/api/bot/capabilities")
   expect(bundle).toContain("/api/bot/cards/")
+  const horizontalOverflow = await browser.evaluate(() => {
+    const field = document.querySelector('[aria-label="Bot instructions"]')!
+    return field.scrollWidth - field.clientWidth
+  })
+  expect(horizontalOverflow).toBe(0)
   await screen.getByRole("button", "Copy instructions").tap()
   await expect(screen.getByText(/^(Copied|Automatic copy is unavailable\. Select and copy the instructions below\.)$/)).toBeVisible()
   const copyResult = await browser.evaluate(async () => {
