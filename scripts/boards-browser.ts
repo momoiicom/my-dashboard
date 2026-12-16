@@ -739,7 +739,10 @@ try {
     }
   )
   assert.equal(mapResponse.status(), 201)
-  const mapCardId = ((await mapResponse.json()) as { card: { id: string } }).card.id
+  const { card: mapCard } = (await mapResponse.json()) as {
+    card: { id: string; width: number; height: number }
+  }
+  const mapCardId = mapCard.id
   await page.reload()
   await page.getByRole("heading", { name: "Map test" }).waitFor()
 
@@ -761,8 +764,47 @@ try {
     "Board tabs must scroll horizontally on mobile"
   )
   await page.screenshot({ path: ".e2e/boards/mobile.png", fullPage: true })
+  const fitMap = page.getByRole("button", { name: "Fit Map test to screen" })
+  const fitButton = await fitMap.boundingBox()
+  assert(fitButton && fitButton.x >= 0 && fitButton.x + fitButton.width <= mobile.viewport,
+    "Fit must be reachable without panning across the card")
+  await fitMap.click()
+  const fitted = page.getByRole("dialog", { name: "Map test" })
+  await fitted.getByTitle("Map of London").waitFor()
+  assert(await fitted.evaluate((dialog) => {
+    const bounds = dialog.getBoundingClientRect()
+    const content = dialog.querySelector(".dashboard-card-content")!
+    return bounds.left >= 0 && bounds.right <= innerWidth &&
+      bounds.top >= 0 && bounds.bottom <= innerHeight &&
+      content.scrollWidth <= content.clientWidth
+  }), "The fitted map must fit the phone without horizontal scrolling")
+  await fitted.getByRole("button", { name: "Close" }).click()
+  await fitted.waitFor({ state: "detached" })
+  const afterFit = (
+    (await (await api.get(cardPath(second))).json()) as { cards: Array<typeof mapCard> }
+  ).cards.find((card) => card.id === mapCardId)
+  assert.deepEqual([afterFit?.width, afterFit?.height], [mapCard.width, mapCard.height],
+    "Fitting a card must leave its saved dimensions untouched")
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole("button", { name: "Edit layout" }).click()
+  const map = page.locator(".dashboard-card").filter({ has: page.getByRole("heading", { name: "Map test" }) })
+  const grip = map.locator(".react-resizable-handle")
+  await grip.scrollIntoViewIfNeeded()
+  const corner = await grip.boundingBox()
+  assert(corner)
+  const x = corner.x + corner.width / 2
+  const y = corner.y + corner.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 40, y - 20, { steps: 4 })
+  const dimensions = await map.getByRole("status", {
+    name: `${mapCard.width - 40} pixels wide by ${mapCard.height - 20} pixels high`,
+  }).boundingBox()
+  const content = await map.locator(".dashboard-card-content").boundingBox()
+  assert(dimensions && content && dimensions.y >= content.y + content.height,
+    "Live dimensions must stay below the card body during resize")
+  await page.mouse.move(x, y)
+  await page.mouse.up()
   const handle = page.getByRole("button", {
     name: /Move or resize Transfer target/,
   })
