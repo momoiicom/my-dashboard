@@ -110,6 +110,50 @@ parseBotDocument(
     },
   })
 )
+const funnelStream = { name: "Web", value: [100, 0] }
+const funnel = {
+  component: "funnel",
+  value: {
+    rangeLabel: "Today",
+    stageLabels: ["Started", "Paid"],
+    streams: [funnelStream],
+    overallTrendPercent: -1.5,
+  },
+  options: { valueTransitionMs: 0, conversionPillPosition: "center" },
+}
+assert.deepEqual(parseBotDocument(document(funnel)).components[0], funnel)
+const invalidFunnel = (value: object, path: string) =>
+  rejects(document({ ...funnel, value: { ...funnel.value, ...value } }), path)
+invalidFunnel({ rangeLabel: "" }, "rangeLabel")
+invalidFunnel({ stageLabels: ["One"] }, "stageLabels")
+invalidFunnel({ stageLabels: Array(13).fill("Stage") }, "stageLabels")
+invalidFunnel({ streams: [] }, "streams")
+invalidFunnel({ streams: Array(6).fill(funnelStream) }, "streams")
+invalidFunnel(
+  { streams: [funnelStream, { name: "App", value: [10, 4, 1] }] },
+  "streams.1.value"
+)
+for (const invalid of [-1, Infinity, NaN, "1"]) {
+  invalidFunnel(
+    { streams: [{ ...funnelStream, value: [100, invalid] }] },
+    "streams.0.value.1"
+  )
+}
+invalidFunnel(
+  { streams: [{ ...funnelStream, hexcolor: "#abc" }] },
+  "streams.0.hexcolor"
+)
+invalidFunnel({ overallTrendPercent: Infinity }, "overallTrendPercent")
+invalidFunnel({ rangeOptions: [] }, "components.0.value")
+for (const options of [
+  { valueTransitionMs: -1 },
+  { valueTransitionMs: 5001 },
+  { valueTransitionMs: 0.5 },
+  { conversionPillPosition: "top" },
+  { showColumnBands: "false" },
+  { unknown: true },
+])
+  rejects(document({ ...funnel, options }), "options")
 let nested: unknown = { component: "paragraph", value: "Deep" }
 for (let i = 0; i < 8; i++) nested = { component: "row", value: [nested] }
 rejects(document(nested), "value")

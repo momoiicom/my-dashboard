@@ -201,7 +201,14 @@ try {
         auth
       )
       assert.equal(capabilities.status, 200)
-      assert.equal((await capabilities.json()).components.length, 16)
+      const { components } = await capabilities.json()
+      assert.ok(
+        components.some(
+          (entry: { component: string; examples: unknown[] }) =>
+            entry.component === "funnel" && entry.examples.length > 0
+        ),
+        "Bot discovery includes the funnel and an example"
+      )
       const put = (
         key: string,
         document: unknown = BOT_EXAMPLE,

@@ -47,11 +47,40 @@ The document envelope uses `schemaVersion: "1"`, a title of 1–120 characters, 
 }
 ```
 
-Components are title, paragraph, richtext, image, metric, status, timestamp, list, link, divider, table, map, chart, row, column and grid. Charts support area, bar, line, pie, radar and radial. Options are strict and type-specific. Use the catalog's schemas and examples instead of guessing fields.
+Components are title, paragraph, richtext, image, metric, status, timestamp, list, link, divider, table, map, chart, funnel, row, column and grid. Charts support area, bar, line, pie, radar and radial. Options are strict and type-specific. Use the catalog's schemas and examples instead of guessing fields.
 
 Chart keys and table columns use safe unique keys. Chart xKey differs from series keys; every row contains the xKey and finite numeric series values, with no undeclared fields. Pie and radial require exactly one nonnegative series. Pie totals must be positive. Radial bars compare each category on a shared zero-to-maximum scale. Curve and line width apply to area/line, stacking to area/bar, gradient to area, axes/grid to area/bar/line/radar, and donut to pie. Table rows must contain exactly the declared columns.
 
 Richtext is sanitized before storage. Both the raw and sanitized HTML must fit the 12,000-character text limit. Allowed tags are p, br, strong, b, em, i, u, s, sub, sup, blockquote, pre, code, ul, ol, li, h1, h2, h3 and a. Only safe absolute HTTP(S) href and title attributes survive on anchors, with rel noopener noreferrer added. Scripts, styles, events and embedded media are removed. Images and links require absolute HTTP(S) URLs without credentials. Images load in the browser with no referrer. Maps render one coordinate using an OpenStreetMap embed selected by the application; arbitrary iframe URLs are rejected.
+
+### Funnel
+
+Use `funnel` to show conversion across 2 to 12 stages. Supply a static `rangeLabel`, ordered `stageLabels`, and 1 to 5 `streams`. Each stream needs a `name` and a `value` array with one finite, nonnegative number per stage. The optional `hexcolor` accepts `#RRGGBB` and defaults to the board palette.
+
+```json
+{
+  "component": "funnel",
+  "value": {
+    "title": "Checkout",
+    "rangeLabel": "Last 7 days",
+    "stageLabels": ["Visits", "Carts", "Orders"],
+    "streams": [
+      { "name": "Web", "value": [800, 320, 120], "hexcolor": "#85B8FF" },
+      { "name": "Mobile", "value": [200, 80, 30] }
+    ],
+    "overallTrendPercent": 2.5
+  },
+  "options": {
+    "showColumnBands": true,
+    "conversionPillPosition": "bottom",
+    "valueTransitionMs": 450
+  }
+}
+```
+
+The funnel sums the streams at each stage. Each step compares the next total with the current total. Overall conversion compares the last total with the first, so this example shows 15%. A zero denominator gives 0%. Hover over a stream to see its conversions. The optional `overallTrendPercent` is a signed percentage supplied by the bot. Both `title` and the trend are optional.
+
+The example shows the default options. Set `showColumnBands` to `false` to hide the shaded bands. Set `conversionPillPosition` to `"center"` to show percentages on the flow. `valueTransitionMs` accepts an integer from 0 to 5000. Use 0 to disable animation. Reduced motion also disables animation.
 
 ## Limits and failures
 

@@ -1,4 +1,5 @@
 import { cn } from "cn"
+import { AnimatedFunnelPipeline } from "@/components/ui/animated-funnel-pipeline"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -179,6 +180,14 @@ function Component({ item, readOnly }: { item: DisplayComponent; readOnly: boole
     }
     case "chart":
       return <BotChart item={item} />
+    case "funnel":
+      return (
+        <AnimatedFunnelPipeline
+          key={`${item.value.stageLabels.length}-${item.value.streams.length}`}
+          {...item.value}
+          {...item.options}
+        />
+      )
     case "row":
     case "column":
       return (
