@@ -11,6 +11,7 @@ const documentFor = (title: string, value: number) => ({ schemaVersion: "1", tit
   { component: "chart", value: { type: "area", xKey: "day", series: [{ key: "requests", label: "Requests" }], data: [{ day: "Mon", requests: value - 1 }, { day: "Tue", requests: value }] }, options: { gradient: true, axes: true, grid: true } },
   { component: "chart", value: { type: "pie", xKey: "categoryKey", series: [{ key: "fill", label: "Count" }], data: [{ categoryKey: "Alpha", fill: 2 }, { categoryKey: "Beta", fill: 3 }] } },
   { component: "chart", value: { type: "radial", xKey: "fill", series: [{ key: "categoryKey", label: "Count" }], data: [{ fill: "First", categoryKey: 2 }, { fill: "Second", categoryKey: 4 }] } },
+  { component: "funnel", value: { title: "Payment conversion", rangeLabel: "Today", stageLabels: ["Started", "Submitted", "Paid"], streams: [{ name: "Web", value: [1600, 1400, value] }, { name: "Mobile", value: [400, 200, 100] }] } },
 ] })
 
 test("anonymous visitor reaches login", async ({ app, browser, screen }) => {
@@ -60,6 +61,7 @@ test("owner connects a bot and updates a card without losing geometry", async ({
   expect(created).toBe(201)
   await expect(screen.getByRole("heading", "Service health", { level: 2 })).toBeVisible()
   await expect(screen.getByText("1240").first()).toBeVisible()
+  await expect(screen.getByText(/^67%$/)).toBeVisible()
   await expect.poll(() => browser.evaluate(() => {
     const paths = [...document.querySelectorAll(".recharts-pie-sector path")].map((path) => path.getAttribute("d"))
     return { pie: paths.length, valid: paths.every((path) => path && !path.includes("NaN")), radialLabels: [...document.querySelectorAll(".recharts-label-list text")].map((label) => label.textContent) }
@@ -98,6 +100,7 @@ test("owner connects a bot and updates a card without losing geometry", async ({
   expect(replaced).toEqual([200, 200])
   await expect(screen.getByRole("heading", "Service health updated", { level: 2 })).toBeVisible()
   await expect(screen.getByText("1300").first()).toBeVisible()
+  await expect(screen.getByText(/^70%$/)).toBeVisible()
   const after = await browser.evaluate(async () => (await (await fetch(`/api/boards/${location.pathname.split("/").at(-1)}/cards`)).json()).cards[0]) as { id: string; x: number; width: number }
   expect(after.id).toBe(before.id)
   expect(after.x).toBe(before.x)

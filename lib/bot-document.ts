@@ -8,6 +8,8 @@ export const BOT_LIMITS = {
   children: 24,
   chartRows: 200,
   chartSeries: 5,
+  funnelStages: 12,
+  funnelStreams: 5,
   tableRows: 200,
   tableColumns: 20,
   listItems: 100,
@@ -17,6 +19,7 @@ export const BOT_LIMITS = {
 } as const
 const text = z.string().max(BOT_LIMITS.text)
 const label = z.string().min(1).max(BOT_LIMITS.label)
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const gap = z.enum(["small", "medium", "large"])
 const key = z
   .string()
@@ -59,10 +62,7 @@ const chartSchema = z
           z.strictObject({
             key,
             label,
-            color: z
-              .string()
-              .regex(/^#[0-9a-fA-F]{6}$/)
-              .optional(),
+            color: hexColor.optional(),
           })
         )
         .min(1)
@@ -136,6 +136,46 @@ const chartSchema = z
     for (const [option, types] of Object.entries(allowed))
       if (options && option in options && !types.includes(v.type))
         issue(["options", option], `Not supported for ${v.type}`)
+  })
+const funnelSchema = z
+  .strictObject({
+    component: z.literal("funnel"),
+    value: z.strictObject({
+      title: label.optional(),
+      rangeLabel: label,
+      stageLabels: z.array(label).min(2).max(BOT_LIMITS.funnelStages),
+      streams: z
+        .array(
+          z.strictObject({
+            name: label,
+            value: z
+              .array(z.number().nonnegative())
+              .min(2)
+              .max(BOT_LIMITS.funnelStages),
+            hexcolor: hexColor.optional(),
+          })
+        )
+        .min(1)
+        .max(BOT_LIMITS.funnelStreams),
+      overallTrendPercent: z.number().optional(),
+    }),
+    options: z
+      .strictObject({
+        showColumnBands: z.boolean().optional(),
+        conversionPillPosition: z.enum(["center", "bottom"]).optional(),
+        valueTransitionMs: z.number().int().min(0).max(5000).optional(),
+      })
+      .optional(),
+  })
+  .superRefine(({ value }, ctx) => {
+    value.streams.forEach((stream, index) => {
+      if (stream.value.length !== value.stageLabels.length)
+        ctx.addIssue({
+          code: "custom",
+          path: ["value", "streams", index, "value"],
+          message: "Expected one value per stage label",
+        })
+    })
   })
 const tableSchema = z
   .strictObject({
@@ -234,6 +274,7 @@ export const displayComponentSchema = z.discriminatedUnion("component", [
       .optional(),
   }),
   chartSchema,
+  funnelSchema,
   z.strictObject({
     component: z.literal("row"),
     get value(): z.ZodArray<typeof displayComponentSchema> {
@@ -632,6 +673,24 @@ export const BOT_COMPONENT_EXAMPLES = [
     options: { legend: true },
   },
   {
+    component: "funnel",
+    value: {
+      title: "Checkout",
+      rangeLabel: "Last 7 days",
+      stageLabels: ["Visits", "Carts", "Orders"],
+      streams: [
+        { name: "Web", value: [800, 320, 120], hexcolor: "#85B8FF" },
+        { name: "Mobile", value: [200, 80, 30] },
+      ],
+      overallTrendPercent: 2.5,
+    },
+    options: {
+      showColumnBands: true,
+      conversionPillPosition: "bottom",
+      valueTransitionMs: 450,
+    },
+  },
+  {
     component: "map",
     value: { latitude: 51.5074, longitude: -0.1278, label: "London" },
     options: { zoom: 11 },
@@ -675,6 +734,7 @@ export function getBotCapabilities() {
       "Chart keys are unique and safe, xKey differs from series keys, every series value is finite numeric, no undeclared row keys.",
       "Pie and radial require one nonnegative series. Pie total must be positive. Radial bars compare values on a shared zero-to-maximum scale.",
       "Curve and lineWidth apply only to area/line; stacking to area/bar; gradient to area; axes/grid to area/bar/line/radar; donut to pie.",
+      "Each funnel stream needs one finite nonnegative value per stage label, in order. Conversions use stage totals. A zero denominator gives 0%. The rangeLabel is display-only.",
       "Maps display one coordinate using OpenStreetMap. Images load in the browser with no referrer.",
       "Root layout defaults to vertical with medium gap. Nested layout defaults to medium gap.",
     ],
