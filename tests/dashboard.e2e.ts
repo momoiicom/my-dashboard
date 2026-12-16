@@ -3,7 +3,15 @@ import { expect } from "e2e"
 
 const signIn = (browser: { setCookies: (cookies: Array<{ url: string; name: string; value: string; httpOnly: boolean; sameSite: "Lax"; secure: boolean }>) => Promise<unknown> }) => browser.setCookies([{ url: process.env.E2E_BASE_URL!, name: "next-auth.session-token", value: process.env.E2E_SESSION_TOKEN!, httpOnly: true, sameSite: "Lax", secure: false }])
 
-const documentFor = (title: string, value: number) => ({ schemaVersion: "1", title, updatedAt: "2026-10-04T12:00:00Z", components: [{ component: "metric", value: { label: "Requests", value, detail: "Today" } }, { component: "chart", value: { type: "area", xKey: "day", series: [{ key: "requests", label: "Requests" }], data: [{ day: "Mon", requests: value - 1 }, { day: "Tue", requests: value }] }, options: { gradient: true, axes: true, grid: true } }, { component: "chart", value: { type: "pie", xKey: "categoryKey", series: [{ key: "fill", label: "Count" }], data: [{ categoryKey: "Alpha", fill: 2 }, { categoryKey: "Beta", fill: 3 }] } }, { component: "chart", value: { type: "radial", xKey: "fill", series: [{ key: "categoryKey", label: "Count" }], data: [{ fill: "First", categoryKey: 2 }, { fill: "Second", categoryKey: 4 }] } }] })
+const serviceId = "paymentsGateway".repeat(7)
+const documentFor = (title: string, value: number) => ({ schemaVersion: "1", title, updatedAt: "2026-10-04T12:00:00Z", components: [
+  { component: "metric", value: { label: "Requests", value, detail: serviceId } },
+  { component: "status", value: { label: "Monitoring delayed responses from the European payments gateway after the latest deployment", tone: "warning" } },
+  { component: "table", value: { columns: [{ key: "region", label: "Region" }, { key: "service", label: "Service" }], rows: [{ region: "Europe", service: serviceId }] } },
+  { component: "chart", value: { type: "area", xKey: "day", series: [{ key: "requests", label: "Requests" }], data: [{ day: "Mon", requests: value - 1 }, { day: "Tue", requests: value }] }, options: { gradient: true, axes: true, grid: true } },
+  { component: "chart", value: { type: "pie", xKey: "categoryKey", series: [{ key: "fill", label: "Count" }], data: [{ categoryKey: "Alpha", fill: 2 }, { categoryKey: "Beta", fill: 3 }] } },
+  { component: "chart", value: { type: "radial", xKey: "fill", series: [{ key: "categoryKey", label: "Count" }], data: [{ fill: "First", categoryKey: 2 }, { fill: "Second", categoryKey: 4 }] } },
+] })
 
 test("anonymous visitor reaches login", async ({ app, browser, screen }) => {
   await app.open("/")
@@ -67,12 +75,20 @@ test("owner connects a bot and updates a card without losing geometry", async ({
   await handle.press("ArrowRight")
   expect((await moved).status).toBe(200)
   const resized = browser.waitForResponse("**/api/boards/*/cards/*")
-  await handle.press("Shift+ArrowRight")
+  await handle.press("Shift+ArrowLeft")
   expect((await resized).status).toBe(200)
   await screen.getByRole("button", "Done editing").tap()
   const before = await browser.evaluate(async () => (await (await fetch(`/api/boards/${location.pathname.split("/").at(-1)}/cards`)).json()).cards[0]) as { id: string; x: number; width: number }
   expect(before.x).toBe(40)
-  expect(before.width).toBe(500)
+  expect(before.width).toBe(460)
+  const overflow = await browser.evaluate(() => {
+    const card = document.querySelector(".dashboard-card-content")!
+    const badge = card.querySelector(".bot-status [data-slot='badge']")!
+    const table = card.querySelector("[data-slot='table-container']")!
+    return { card: card.scrollWidth - card.clientWidth, badgeX: badge.scrollWidth - badge.clientWidth, badgeY: badge.scrollHeight - badge.clientHeight, table: table.scrollWidth - table.clientWidth }
+  })
+  expect(overflow).toEqual({ card: 0, badgeX: 0, badgeY: 0, table: 0 })
+  await app.screenshot("bot-card-wrapped")
 
   const replaced = await browser.evaluate(async (payload) => {
     const connection = await fetch("/api/bot/connection", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.json()) as { token: string }
