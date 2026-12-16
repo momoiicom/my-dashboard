@@ -176,7 +176,7 @@ body { min-height: 100svh; }
 }
 .dashboard-card-title { margin-bottom: 10px; }
 .dashboard-card-fit { display: none; margin-block: -4px; }
-@media (max-width: 700px) {
+@media (max-width: 700px), (pointer: coarse) and (max-height: 700px) {
   .dashboard-scroll { container-type: size; }
   .dashboard-canvas .dashboard-card-view { container: dashboard-card / size; }
   @container dashboard-card (width > 100cqw) or (height > 100cqh) {
@@ -184,7 +184,7 @@ body { min-height: 100svh; }
   }
 }
 .dashboard-card-dialog { width: calc(100vw - 24px); max-width: 680px; height: auto; max-height: calc(100svh - 24px); }
-.dashboard-card-dialog .dashboard-card-title { margin: 14px 48px 10px 12px; max-height: 35svh; overflow: auto; overflow-wrap: anywhere; line-height: 1.35; }
+.dashboard-card-dialog .dashboard-card-title { flex-shrink: 0; margin: 14px 48px 10px 12px; max-height: 35svh; overflow: auto; overflow-wrap: anywhere; line-height: 1.35; }
 .dashboard-card-dialog .dashboard-card-content { flex: 0 1 auto; overscroll-behavior: contain; }
 .dashboard-card-content::selection, .bot-document ::selection { background: var(--primary); color: var(--primary-foreground); }
 .bot-document { min-width: 0; color: var(--foreground); font-size: 13px; line-height: 1.5; }
