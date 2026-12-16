@@ -2,18 +2,19 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { Play } from "lucide-react"
+import { Maximize2, Play } from "lucide-react"
 import { arrange } from "@/lib/arrange"
 import { boardHref, type BoardSnapshot, type BoardRecord } from "@/lib/board"
 import { Rnd } from "react-rnd"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty"
 import { cn } from "cn"
 import { AccountMenu } from "@/components/account-menu"
-import { appearanceStyle } from "@/components/appearance-surface"
+import { appearanceStyle, appearanceTokens } from "@/components/appearance-surface"
 import type { AppearanceState } from "@/lib/appearance"
 import { cardKindDetails } from "@/lib/card-kinds"
 import { BotCardRenderer } from "@/components/bot-card-renderer"
@@ -30,6 +31,27 @@ const clamp = (value: number, minimum: number, maximum: number) =>
   Math.max(minimum, Math.min(maximum, Math.round(value)))
 const snap = (value: number, minimum: number, maximum: number) =>
   clamp(Math.round(value / GRID_SIZE) * GRID_SIZE, minimum, maximum)
+
+function CardBody({ card }: { card: CardRecord }) {
+  if (card.payload) return <BotCardRenderer document={card.payload} acceptedAt={card.acceptedAt} />
+  if (!card.kind || card.kind === "blank") return null
+  return (
+    <Empty className="mt-4 min-h-20 flex-none rounded-md border border-border p-3">
+      <EmptyDescription>{cardKindDetails[card.kind].empty}</EmptyDescription>
+    </Empty>
+  )
+}
+
+function EditFooter({ size }: { size: Pick<CardRecord, "width" | "height"> }) {
+  return (
+    <CardFooter className="dashboard-card-footer">
+      Drag top · Resize corner
+      <span role="status" aria-live="polite" aria-atomic="true" className="font-semibold whitespace-nowrap tabular-nums" aria-label={`${size.width} pixels wide by ${size.height} pixels high`}>
+        {size.width} × {size.height}
+      </span>
+    </CardFooter>
+  )
+}
 
 export function Dashboard({ initialCards, name, image, localUiMode = false, boardId, boards, boardToolbar, onPlay, initialConnectOpen, onConnectClosed, role = "author", initialLayoutToken, onAccessRemoved, appearance, previewUrl, onSettings, onSharing, onAppearanceSnapshot, getAppearanceEpoch }: {
   role?: "author" | "viewer"
@@ -284,6 +306,7 @@ export function Dashboard({ initialCards, name, image, localUiMode = false, boar
 
   const canvasWidth = Math.max(1200, ...cards.map((card) => card.x + card.width + 32))
   const canvasHeight = Math.max(900, ...cards.map((card) => card.y + card.height + 32))
+  const dialogStyle = appearanceTokens(appearance, boardId)
 
   return (
     <main className="dashboard-shell" style={appearanceStyle(appearance, boardId, previewUrl)}>
@@ -379,14 +402,27 @@ export function Dashboard({ initialCards, name, image, localUiMode = false, boar
                   </select>}
                   {!isViewer && <Button variant="ghost" size="icon-xs" aria-label={`Remove ${card.title || "untitled card"}`} title="Remove card" onClick={() => void removeCard(card.id)}>×</Button>}
                 </CardHeader>}
-                <CardContent className="dashboard-card-content"><h2 className="dashboard-card-title">{card.title}</h2>{card.payload ? <BotCardRenderer document={card.payload} acceptedAt={card.acceptedAt} /> : card.kind && card.kind !== "blank" ? <Empty className="mt-4 min-h-20 flex-none rounded-md border border-border p-3"><EmptyDescription>{cardKindDetails[card.kind].empty}</EmptyDescription></Empty> : null}</CardContent>
-                {isEditing && <CardFooter className="dashboard-card-footer">Drag the top edge · Resize from the corner</CardFooter>}
+                <CardContent className="dashboard-card-content">
+                  <div className="flex items-start gap-2">
+                    {!isEditing && <Dialog>
+                      <DialogTrigger asChild>
+                        <Button variant="secondary" size="icon" className="dashboard-card-fit" aria-label={`Fit ${card.title} to screen`}>
+                          <Maximize2 aria-hidden="true" />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="dashboard-card-inner dashboard-card-dialog" style={dialogStyle} aria-describedby={undefined}>
+                        <DialogTitle className="dashboard-card-title">{card.title}</DialogTitle>
+                        <CardContent className="dashboard-card-content">
+                          <CardBody card={card} />
+                        </CardContent>
+                      </DialogContent>
+                    </Dialog>}
+                    <h2 className="dashboard-card-title">{card.title}</h2>
+                  </div>
+                  <CardBody card={card} />
+                </CardContent>
+                {isEditing && <EditFooter size={resizePreview?.id === card.id ? resizePreview : card} />}
               </Card>
-              {isEditing && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                <span role="status" aria-live="polite" aria-atomic="true" className="rounded-md bg-slate-950/90 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-white shadow-lg ring-1 ring-white/20" aria-label={`${resizePreview?.id === card.id ? resizePreview.width : card.width} pixels wide by ${resizePreview?.id === card.id ? resizePreview.height : card.height} pixels high`}>
-                  {resizePreview?.id === card.id ? resizePreview.width : card.width}x{resizePreview?.id === card.id ? resizePreview.height : card.height}
-                </span>
-              </div>}
             </Rnd>
           ))}
         </div>
